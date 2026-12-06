@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { billRemindAt, billState, budgetStatus, currenciesInUse, groupByDate, monthTotals, netWorth, nextDueDate, spendingByCategory, toPrimary, walletBalance } from '../model';
+import { billRemindAt, billState, budgetStatus, convertPeriod, currenciesInUse, groupByDate, monthTotals, netWorth, nextDueDate, periodKey, shiftPeriod, spendingByCategory, toPrimary, topWithOther, totalsByCategory, walletBalance } from '../model';
 
 const tx = (o: Partial<{ walletId: string; toWalletId: string | null; amount: number; currency: string; type: 'income' | 'expense' | 'transfer'; date: string; categoryId: string | null }>) => ({
   walletId: 'w1', toWalletId: null, amount: 0, currency: 'THB', type: 'expense' as const, date: '2026-09-10', categoryId: null, ...o,
@@ -120,5 +120,44 @@ describe('groupByDate', () => {
       ['2026-09-03', 1],
       ['2026-09-01', 2],
     ]);
+  });
+});
+
+describe('reporting periods', () => {
+  it('keys a date by day, month or year', () => {
+    const d = new Date(2026, 0, 5);
+    expect(periodKey('day', d)).toBe('2026-01-05');
+    expect(periodKey('month', d)).toBe('2026-01');
+    expect(periodKey('year', d)).toBe('2026');
+  });
+  it('steps across month and year ends', () => {
+    expect(shiftPeriod('2026-12-31', 1)).toBe('2027-01-01');
+    expect(shiftPeriod('2026-03-01', -1)).toBe('2026-02-28');
+    expect(shiftPeriod('2026-01', -1)).toBe('2025-12');
+    expect(shiftPeriod('2026', 1)).toBe('2027');
+  });
+  it('converts between units, landing on today when it is inside the period', () => {
+    const today = new Date(2026, 8, 15);
+    expect(convertPeriod('2026-08-20', 'month', today)).toBe('2026-08');
+    expect(convertPeriod('2026-08', 'year', today)).toBe('2026');
+    expect(convertPeriod('2026-09', 'day', today)).toBe('2026-09-15');
+    expect(convertPeriod('2026-08', 'day', today)).toBe('2026-08-01');
+    expect(convertPeriod('2026', 'month', today)).toBe('2026-09');
+    expect(convertPeriod('2025', 'month', today)).toBe('2025-01');
+  });
+  it('totals a day, a month or a year with the same prefix filter', () => {
+    expect(monthTotals(txs, '2026-09-10', 'THB').expense).toBe(500);
+    expect(monthTotals(txs, '2026', 'THB')).toEqual({ income: 45000, expense: 1499, net: 43501 });
+  });
+  it('totals income by category as well as expense', () => {
+    expect(totalsByCategory(txs, '2026', 'THB', 'income')).toEqual([{ categoryId: 'fees', total: 45000 }]);
+    expect(totalsByCategory(txs, '2026', 'THB', 'expense')[0]).toEqual({ categoryId: 'food', total: 1199 });
+  });
+  it('folds everything past the top five into Other, but never a lone sixth row', () => {
+    const rows = [6, 5, 4, 3, 2, 1].map((total, i) => ({ categoryId: `c${i}`, total }));
+    expect(topWithOther(rows)).toHaveLength(6);
+    expect(topWithOther(rows)[5]).toEqual({ categoryId: 'c5', total: 1 });
+    const more = [...rows, { categoryId: 'c6', total: 0.5 }];
+    expect(topWithOther(more)[5]).toEqual({ categoryId: '__other', total: 1.5 });
   });
 });

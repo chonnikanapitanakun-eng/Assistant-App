@@ -87,6 +87,8 @@ export default function RootLayout() {
             <Stack.Screen name="contacts" />
             <Stack.Screen name="contact/[id]" options={{ presentation: 'transparentModal', animation: 'none' }} />
             <Stack.Screen name="areas" />
+            <Stack.Screen name="categories" />
+            <Stack.Screen name="category/[id]" options={{ presentation: 'transparentModal', animation: 'none' }} />
             <Stack.Screen name="area/[id]" options={{ presentation: 'transparentModal', animation: 'none' }} />
             <Stack.Screen name="note/[id]" />
             <Stack.Screen name="more" options={{ presentation: 'transparentModal', animation: 'none' }} />

@@ -15,6 +15,7 @@ const items: Item[] = [
   { key: 'search', icon: 'search', href: '/search', kind: 'screen' },
   { key: 'contacts', icon: 'users', href: '/contacts', kind: 'screen' },
   { key: 'areas', icon: 'folder', href: '/areas', kind: 'screen' },
+  { key: 'categories', icon: 'tag', href: '/categories', kind: 'screen' },
   { key: 'settings', icon: 'settings', href: '/settings', kind: 'screen' },
 ];
 

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { Card, SectionHeader, Text } from '@/components/ui';
 import { BillRow } from '@/features/money/components/bill-row';
 import { nextDueDate } from '@/features/money/model';
-import { useBills, useCategories } from '@/features/money/queries';
+import { useAllCategories, useBills } from '@/features/money/queries';
 import { useTheme } from '@/theme';
 
 /** Next three bills (live), payable in one tap. */
@@ -13,7 +13,7 @@ export function Bills() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const bills = useBills();
-  const categories = useCategories();
+  const categories = useAllCategories();
   const upcoming = [...bills].sort((a, b) => nextDueDate(a).localeCompare(nextDueDate(b))).slice(0, 3);
   return (
     <Card>

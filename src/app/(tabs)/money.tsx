@@ -5,24 +5,26 @@ import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Mascot } from '@/components/brand/mascot';
-import { Card, Chip, FieldError, Icon, IconButton, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
+import { Button, Card, Chip, FieldError, Icon, IconButton, PressableScale, Screen, SectionHeader, Text } from '@/components/ui';
 import type { Category, Transaction, Wallet } from '@/db';
 import { categoryIcon, walletIcon } from '@/features/money/category-icon';
 import { BillRow } from '@/features/money/components/bill-row';
 import { BudgetBar } from '@/features/money/components/budget-bar';
-import { SpendingChart } from '@/features/money/components/spending-chart';
+import { CategoryChart, type ChartMode } from '@/features/money/components/category-chart';
 import { TransactionRow } from '@/features/money/components/transaction-row';
 import { exportCsv, transactionsToCsv } from '@/features/money/export';
-import { billState, currenciesInUse, groupByDate, monthTotals, netWorth, nextDueDate, spendingByCategory, toPrimary, walletBalance } from '@/features/money/model';
-import { useBills, useCategories, useTransactions, useWallets } from '@/features/money/queries';
+import { billState, convertPeriod, currenciesInUse, groupByDate, monthTotals, netWorth, nextDueDate, periodKey, periodOf, periodStart, shiftPeriod, spendingByCategory, toPrimary, totalsByCategory, walletBalance, type Period } from '@/features/money/model';
+import { useAllCategories, useBills, useCategories, useTransactions, useWallets } from '@/features/money/queries';
 import { useFxRates, usePrimaryCurrency } from '@/features/profile/store';
 import { formatMoney } from '@/lib/currency';
 import { daysFromToday, toMonthKey } from '@/lib/date';
+import { readJSON, writeJSON } from '@/features/profile/storage';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useBreakpoint, useTheme } from '@/theme';
 
 type Section = 'overview' | 'transactions' | 'budget' | 'bills' | 'accounts' | 'networth';
 const sections: Section[] = ['overview', 'transactions', 'budget', 'bills', 'accounts', 'networth'];
+const units: Period[] = ['day', 'month', 'year'];
 
 export default function MoneyScreen() {
   const { t, i18n } = useTranslation();
@@ -30,18 +32,26 @@ export default function MoneyScreen() {
   const { isDesktop } = useBreakpoint();
   const locale = i18n.language === 'th' ? 'th-TH' : 'en-GB';
 
-  const [section, setSection] = useState<Section>('overview');
-  const [month, setMonth] = useState(toMonthKey());
+  const [section, setSectionState] = useState<Section>('overview');
+  // Overview and Transactions can look at a day, month or year; Budget is always a month.
+  const [period, setPeriod] = useState(() => periodKey('month'));
+  const unit = periodOf(period);
+  const setSection = (s: Section) => {
+    if (s === 'budget' && unit !== 'month') setPeriod(convertPeriod(period, 'month'));
+    setSectionState(s);
+  };
   const wallets = useWallets();
   const txs = useTransactions();
   const categories = useCategories();
+  const allCategories = useAllCategories();
   const bills = useBills();
   const primary = usePrimaryCurrency();
   const currencies = currenciesInUse(wallets, primary);
   const [currencyPick, setCurrency] = useState<string>(primary);
   const currency = currencies.includes(currencyPick) ? currencyPick : (currencies[0] ?? primary);
 
-  const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  // Hidden categories still label the transactions and bills that use them.
+  const catById = useMemo(() => new Map(allCategories.map((c) => [c.id, c])), [allCategories]);
   const walletById = useMemo(() => new Map(wallets.map((w) => [w.id, w])), [wallets]);
   const walletIds = new Set(wallets.map((w) => w.id));
   // Hidden (deleted) accounts drop out of totals; their history stays in the database.
@@ -49,15 +59,15 @@ export default function MoneyScreen() {
   // the live side), so balances here match the account's own screen.
   const liveTxs = txs.filter((x) => walletIds.has(x.walletId) || (x.type === 'transfer' && !!x.toWalletId && walletIds.has(x.toWalletId)));
 
-  const shiftMonth = (dir: 1 | -1) => {
-    const [y, m] = month.split('-').map(Number);
-    setMonth(toMonthKey(new Date(y, m - 1 + dir, 1)));
-  };
-  const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString(locale, { month: isDesktop ? 'long' : 'short', year: 'numeric' });
+  const periodLabel = periodStart(period).toLocaleDateString(
+    locale,
+    unit === 'year' ? { year: 'numeric' } : unit === 'month' ? { month: isDesktop ? 'long' : 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' },
+  );
+  const showUnit = section === 'overview' || section === 'transactions';
   const showMonth = section !== 'bills' && section !== 'accounts' && section !== 'networth';
   const showCurrency = (section === 'overview' || section === 'transactions') && currencies.length > 1;
 
-  const props = { month, currency, wallets, txs: liveTxs, categories, bills, catById, walletById, isDesktop };
+  const props = { period, currency, wallets, txs: liveTxs, categories, allCategories, bills, catById, walletById, isDesktop };
 
   return (
     <Screen maxWidth={isDesktop ? 1200 : 880}>
@@ -93,15 +103,23 @@ export default function MoneyScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {showMonth ? (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <IconButton icon="chevron-left" label={t('calendar.previous')} onPress={() => shiftMonth(-1)} />
-              <Text variant="subheading" numberOfLines={1} style={{ minWidth: 84, textAlign: 'center' }}>{monthLabel}</Text>
-              <IconButton icon="chevron-right" label={t('calendar.next')} onPress={() => shiftMonth(1)} />
+              <IconButton icon="chevron-left" label={t('calendar.previous')} onPress={() => setPeriod(shiftPeriod(period, -1))} />
+              <Text variant="subheading" numberOfLines={1} style={{ minWidth: 84, textAlign: 'center' }}>{periodLabel}</Text>
+              <IconButton icon="chevron-right" label={t('calendar.next')} onPress={() => setPeriod(shiftPeriod(period, 1))} />
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
           {showCurrency
             ? currencies.map((c) => <Chip key={c} label={c} selected={currency === c} onPress={() => setCurrency(c)} />)
             : null}
+        </View>
+      ) : null}
+
+      {showUnit ? (
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {units.map((u) => (
+            <Chip key={u} label={t(`money.period_${u}`)} selected={unit === u} onPress={() => setPeriod(convertPeriod(period, u))} />
+          ))}
         </View>
       ) : null}
 
@@ -118,11 +136,13 @@ export default function MoneyScreen() {
 }
 
 type Props = {
-  month: string;
+  /** Period key: 'YYYY-MM-DD', 'YYYY-MM' or 'YYYY' (always a month on Budget). */
+  period: string;
   currency: string;
   wallets: Wallet[];
   txs: Transaction[];
   categories: Category[];
+  allCategories: Category[];
   bills: ReturnType<typeof useBills>;
   catById: Map<string, Category>;
   walletById: Map<string, Wallet>;
@@ -131,15 +151,19 @@ type Props = {
 
 // ── Overview ───────────────────────────────────────────────────────────
 
-function Overview({ month, currency, wallets, txs, categories, bills, catById, walletById, isDesktop, goTo }: Props & { goTo: (s: Section) => void }) {
+function Overview({ period, currency, wallets, txs, allCategories, bills, catById, walletById, isDesktop, goTo }: Props & { goTo: (s: Section) => void }) {
   const { t } = useTranslation();
   const { colors, tints, spacing } = useTheme();
   const balance = wallets.filter((w) => w.currency === currency).reduce((s, w) => s + walletBalance(w, txs), 0);
-  const totals = monthTotals(txs, month, currency);
-  const spending = spendingByCategory(txs, month, currency);
+  const totals = monthTotals(txs, period, currency);
+  const [chartKind, setChartKind] = usePref<'expense' | 'income'>('money.chartKind', 'expense');
+  const [chartMode, setChartMode] = usePref<ChartMode>('money.chartMode', 'bar');
+  const byCategory = totalsByCategory(txs, period, currency, chartKind);
   const upcoming = [...bills].sort((a, b) => nextDueDate(a).localeCompare(nextDueDate(b))).slice(0, 3);
-  const recent = txs.filter((x) => x.date.startsWith(month) && x.currency === currency).slice(0, 5);
+  const recent = txs.filter((x) => x.date.startsWith(period) && x.currency === currency).slice(0, 5);
   const fmt = (n: number) => formatMoney(n, currency, 'en-GB');
+  // "this month" wording on the month view; neutral "this period" for a day or a year.
+  const sfx = periodOf(period) === 'month' ? '' : '_period';
 
   const summary = (
     <Card style={{ gap: spacing.lg }}>
@@ -152,15 +176,30 @@ function Overview({ month, currency, wallets, txs, categories, bills, catById, w
         <Stat icon="arrow-up-right" tint={tints.priorityHigh} label={t('money.expense')} value={fmt(totals.expense)} />
       </View>
       <Text variant="caption" color="textSecondary">
-        {totals.net >= 0 ? t('money.net_positive', { amount: fmt(totals.net) }) : t('money.net_negative', { amount: fmt(-totals.net) })}
+        {t(`money.${totals.net >= 0 ? 'net_positive' : 'net_negative'}${sfx}`, { amount: fmt(Math.abs(totals.net)) })}
       </Text>
     </Card>
   );
 
   const chart = (
     <Card>
-      <SectionHeader title={t('money.spending_by_category')} action={t('money.section_budget')} onAction={() => goTo('budget')} />
-      {spending.length ? <SpendingChart rows={spending} categories={categories} currency={currency} /> : <Empty pose="calm" title={t('money.no_spending')} />}
+      <SectionHeader title={t(chartKind === 'expense' ? 'money.spending_by_category' : 'money.income_by_category')} action={t('money.section_budget')} onAction={() => goTo('budget')} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
+        <Chip label={t('money.expense')} selected={chartKind === 'expense'} onPress={() => setChartKind('expense')} />
+        <Chip label={t('money.income')} selected={chartKind === 'income'} onPress={() => setChartKind('income')} />
+        <View style={{ flex: 1 }} />
+        <IconButton
+          icon={chartMode === 'bar' ? 'pie-chart' : 'bar-chart-2'}
+          label={t(chartMode === 'bar' ? 'money.show_pie' : 'money.show_bars')}
+          filled
+          onPress={() => setChartMode(chartMode === 'bar' ? 'donut' : 'bar')}
+        />
+      </View>
+      {byCategory.length ? (
+        <CategoryChart rows={byCategory} categories={allCategories} currency={currency} mode={chartMode} />
+      ) : (
+        <Empty pose="calm" title={t(chartKind === 'expense' ? 'money.no_spending_period' : 'money.no_income_period')} />
+      )}
     </Card>
   );
 
@@ -181,7 +220,7 @@ function Overview({ month, currency, wallets, txs, categories, bills, catById, w
           </View>
         ))
       ) : (
-        <Text variant="bodySm" color="textSecondary">{t('money.no_transactions')}</Text>
+        <Text variant="bodySm" color="textSecondary">{t(`money.no_transactions${sfx}`)}</Text>
       )}
     </Card>
   );
@@ -222,11 +261,11 @@ function Stat({ icon, tint, label, value }: { icon: 'arrow-down-left' | 'arrow-u
 
 // ── Transactions ───────────────────────────────────────────────────────
 
-function Transactions({ month, currency, txs, catById, walletById }: Props) {
+function Transactions({ period, currency, txs, catById, walletById }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const [kind, setKind] = useState<'all' | 'income' | 'expense' | 'transfer'>('all');
-  const rows = txs.filter((x) => x.date.startsWith(month) && x.currency === currency && (kind === 'all' || x.type === kind));
+  const rows = txs.filter((x) => x.date.startsWith(period) && x.currency === currency && (kind === 'all' || x.type === kind));
   const groups = groupByDate(rows);
   const locale = i18n.language === 'th' ? 'th-TH' : 'en-GB';
   const { failed, run } = useAsyncAction();
@@ -248,7 +287,7 @@ function Transactions({ month, currency, txs, catById, walletById }: Props) {
         transfer: t('money.type_transfer'),
         uncategorised: t('money.uncategorised'),
       });
-      await exportCsv(csv, `transactions-${month}-${currency}.csv`);
+      await exportCsv(csv, `transactions-${period}-${currency}.csv`);
     });
 
   return (
@@ -263,7 +302,7 @@ function Transactions({ month, currency, txs, catById, walletById }: Props) {
       </View>
       <FieldError message={failed ? t('common.export_failed') : null} />
       {groups.length === 0 ? (
-        <Empty pose="thinking" title={t('money.no_transactions')} body={t('money.no_transactions_body')} />
+        <Empty pose="thinking" title={t(periodOf(period) === 'month' ? 'money.no_transactions' : 'money.no_transactions_period')} body={t('money.no_transactions_body')} />
       ) : (
         groups.map((g) => {
           const diff = daysFromToday(g.date);
@@ -292,7 +331,7 @@ function Transactions({ month, currency, txs, catById, walletById }: Props) {
 
 // ── Budget ─────────────────────────────────────────────────────────────
 
-function Budget({ month, txs, categories }: Props) {
+function Budget({ period: month, txs, categories }: Props) {
   const { t, i18n } = useTranslation();
   const budgetCurrency = usePrimaryCurrency();
   const { colors, spacing } = useTheme();
@@ -343,6 +382,7 @@ function Budget({ month, txs, categories }: Props) {
           </Card>
         </View>
       ) : null}
+      <Button variant="ghost" icon="tag" label={t('categories.manage')} onPress={() => router.push('/categories')} />
     </>
   );
 }
@@ -510,4 +550,10 @@ function Empty({ pose, title, body }: { pose: 'calm' | 'thinking'; title: string
       {body ? <Text variant="caption" color="textSecondary" align="center">{body}</Text> : null}
     </View>
   );
+}
+
+/** A per-device remembered choice (chart type, expense vs income). */
+function usePref<T extends string>(key: string, initial: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => readJSON<T>(`pref:${key}`) ?? initial);
+  return [value, (v: T) => (setValue(v), writeJSON(`pref:${key}`, v))];
 }

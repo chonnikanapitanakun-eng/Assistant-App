@@ -22,6 +22,12 @@ const {
   deleteWallet,
   setBudget,
   getBill,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  restoreCategory,
+  moveCategory,
+  onCategoryCreated,
 } = await import('../queries');
 const { eq } = await import('drizzle-orm');
 
@@ -196,5 +202,51 @@ describe('markBillPaid / undoBillPaid', () => {
     const before = await getBill(billId);
     await undoBillPaid(before!);
     expect(await getBill(billId)).toEqual(before);
+  });
+});
+
+describe('categories', () => {
+  const values = (over: Partial<Parameters<typeof createCategory>[0]> = {}) => ({ nameTh: 'กาแฟ', nameEn: 'Coffee', type: 'expense' as const, icon: 'coffee', ...over });
+  const all = () => db.select().from(categories).orderBy(categories.sortOrder).all();
+
+  it('creates at the end of the list and tells listeners', async () => {
+    const seen = vi.fn();
+    const stop = onCategoryCreated(seen);
+    const a = await createCategory(values());
+    const b = await createCategory(values({ nameTh: 'ฟรีแลนซ์', nameEn: 'Freelance', type: 'income' }));
+    stop();
+    await createCategory(values({ nameEn: 'Tea' }));
+    expect(seen.mock.calls).toEqual([[{ id: a, type: 'expense' }], [{ id: b, type: 'income' }]]);
+    expect((await all()).map((c) => c.id).slice(0, 2)).toEqual([a, b]);
+  });
+
+  it('renames and changes the icon, but keeps the type', async () => {
+    const id = await createCategory(values());
+    await updateCategory(id, { nameTh: 'ชา', nameEn: 'Tea', icon: 'droplet' });
+    expect(await db.select().from(categories).where(eq(categories.id, id)).get()).toMatchObject({ nameTh: 'ชา', nameEn: 'Tea', icon: 'droplet', type: 'expense' });
+  });
+
+  it('hides instead of deleting, so transactions keep their category; undo restores it', async () => {
+    const id = await createCategory(values());
+    const walletId = await seedWallet();
+    const txId = await createTransaction({ type: 'expense', amount: 60, walletId, toWalletId: null, categoryId: id, date: '2026-09-01', note: null });
+    await deleteCategory(id);
+    expect((await db.select().from(categories).where(eq(categories.id, id)).get())?.deletedAt).toBeTypeOf('number');
+    expect((await db.select().from(transactions).where(eq(transactions.id, txId)).get())?.categoryId).toBe(id);
+    await restoreCategory(id);
+    expect((await db.select().from(categories).where(eq(categories.id, id)).get())?.deletedAt).toBeNull();
+  });
+
+  it('reorders within its own type only', async () => {
+    const a = await createCategory(values({ nameEn: 'A' }));
+    const inc = await createCategory(values({ nameEn: 'Salary', type: 'income' }));
+    const b = await createCategory(values({ nameEn: 'B' }));
+    await moveCategory(await all(), b, -1);
+    const rows = await all();
+    const expense = rows.filter((c) => c.type === 'expense').map((c) => c.id);
+    expect(expense).toEqual([b, a]);
+    expect(rows.find((c) => c.id === inc)).toBeDefined();
+    await moveCategory(rows, b, -1); // already first: no change
+    expect((await all()).filter((c) => c.type === 'expense').map((c) => c.id)).toEqual([b, a]);
   });
 });

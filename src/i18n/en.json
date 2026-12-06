@@ -174,7 +174,19 @@
     "networth_convert": "≈ {{amount}}",
     "invalid_number": "Enter a number up to ±1,000,000,000",
     "deleted_toast": "Deleted: {{title}}",
-    "remove_budget_confirm": "Tap again to remove the budget"
+    "remove_budget_confirm": "Tap again to remove the budget",
+    "total": "Total",
+    "income_by_category": "Income by category",
+    "show_pie": "Show as pie chart",
+    "show_bars": "Show as bars",
+    "no_spending_period": "No spending in this period",
+    "no_income_period": "No income in this period",
+    "period_day": "Day",
+    "period_month": "Month",
+    "period_year": "Year",
+    "net_positive_period": "You're {{amount}} ahead in this period.",
+    "net_negative_period": "You've spent {{amount}} more than you earned in this period.",
+    "no_transactions_period": "No transactions in this period"
   },
   "capture": {
     "title": "Quick capture",
@@ -538,7 +550,8 @@
     "contacts": "Contacts",
     "settings": "Settings",
     "soon": "Soon",
-    "areas": "Areas"
+    "areas": "Areas",
+    "categories": "Categories"
   },
   "focus": {
     "tab_timer": "Timer",
@@ -1065,6 +1078,26 @@
     "same_as_area": "Same as area",
     "color_option": "Colour {{color}}",
     "preview": "Preview",
+    "move_up": "Move {{name}} up",
+    "move_down": "Move {{name}} down"
+  },
+  "categories": {
+    "title": "Categories",
+    "intro": "Pick these when you record income or spending. Hidden categories keep their name on past transactions.",
+    "add": "Add category",
+    "add_short": "Add",
+    "add_expense": "Add expense category",
+    "add_income": "Add income category",
+    "edit": "Edit category",
+    "edit_named": "Edit {{name}}",
+    "type": "Type",
+    "name_placeholder_th": "e.g. กาแฟ",
+    "name_placeholder_en": "e.g. Coffee",
+    "name_hint": "One name is enough — it fills in for the other language.",
+    "duplicate": "A category with this name already exists",
+    "delete_hint": "Past transactions keep this category; it just can't be picked any more.",
+    "empty": "No categories yet",
+    "manage": "Manage categories",
     "move_up": "Move {{name}} up",
     "move_down": "Move {{name}} down"
   }
