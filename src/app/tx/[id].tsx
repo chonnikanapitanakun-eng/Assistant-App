@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, TextInput, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import type { Transaction } from '@/db';
 import { DateField } from '@/features/calendar/components/date-field';
 import { RelatedSection } from '@/features/links/components/related-section';
 import { categoryIcon } from '@/features/money/category-icon';
-import { createTransaction, deleteTransaction, restoreTransaction, updateTransaction, useAllWallets, useCategories, useTransaction } from '@/features/money/queries';
+import { createTransaction, deleteTransaction, onCategoryCreated, restoreTransaction, updateTransaction, useAllWallets, useCategories, useTransaction } from '@/features/money/queries';
 import { isValidDate } from '@/features/tasks/model';
 import { currencySymbol, parseAmount } from '@/lib/currency';
 import { addDays, toDateKey } from '@/lib/date';
@@ -57,6 +57,9 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
   const [note, setNote] = useDraft(`${draft}:note`, existing?.note ?? '');
   const [showErrors, setShowErrors] = useState(false);
   const dirty = useDirty({ kind, amount, walletId, toWalletId, categoryId, date, note });
+
+  // A category added from here ("+ add category") is picked straight away.
+  useEffect(() => onCategoryCreated((c) => (c.type === kind ? setCategoryId(c.id) : undefined)), [kind, setCategoryId]);
 
   // Wallets load asynchronously; a new transaction falls back to the first live one until the user
   // picks. An existing one never falls back: it keeps its own account (even a hidden one).
@@ -188,6 +191,7 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
               {cats.map((c) => (
                 <Chip key={c.id} icon={categoryIcon(c.icon)} label={th ? c.nameTh : c.nameEn} selected={categoryId === c.id} onPress={() => setCategoryId(categoryId === c.id ? null : c.id)} />
               ))}
+              <Chip icon="plus" label={t('categories.add_short')} onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'new', type: kind === 'income' ? 'income' : 'expense' } })} />
             </View>
           </Field>
         )}

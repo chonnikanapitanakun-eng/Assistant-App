@@ -174,7 +174,19 @@
     "networth_convert": "≈ {{amount}}",
     "invalid_number": "ใส่ตัวเลขไม่เกิน ±1,000 ล้าน",
     "deleted_toast": "ลบรายการแล้ว: {{title}}",
-    "remove_budget_confirm": "กดอีกครั้งเพื่อลบงบ"
+    "remove_budget_confirm": "กดอีกครั้งเพื่อลบงบ",
+    "total": "รวม",
+    "income_by_category": "รายรับตามหมวด",
+    "show_pie": "แสดงเป็นกราฟวงกลม",
+    "show_bars": "แสดงเป็นกราฟแท่ง",
+    "no_spending_period": "ช่วงนี้ยังไม่มีรายจ่าย",
+    "no_income_period": "ช่วงนี้ยังไม่มีรายรับ",
+    "period_day": "วัน",
+    "period_month": "เดือน",
+    "period_year": "ปี",
+    "net_positive_period": "ช่วงนี้เหลือเก็บ {{amount}}",
+    "net_negative_period": "ช่วงนี้ใช้เกินรายรับ {{amount}}",
+    "no_transactions_period": "ช่วงนี้ยังไม่มีรายการ"
   },
   "capture": {
     "title": "จดเร็ว",
@@ -538,7 +550,8 @@
     "contacts": "ผู้ติดต่อ",
     "settings": "ตั้งค่า",
     "soon": "เร็วๆ นี้",
-    "areas": "ด้านชีวิต/โปรเจกต์"
+    "areas": "ด้านชีวิต/โปรเจกต์",
+    "categories": "หมวดรายรับ/รายจ่าย"
   },
   "focus": {
     "tab_timer": "จับเวลา",
@@ -1060,6 +1073,26 @@
     "same_as_area": "ตามด้านชีวิต",
     "color_option": "สี {{color}}",
     "preview": "ตัวอย่าง",
+    "move_up": "เลื่อน {{name}} ขึ้น",
+    "move_down": "เลื่อน {{name}} ลง"
+  },
+  "categories": {
+    "title": "หมวดรายรับ/รายจ่าย",
+    "intro": "ใช้เลือกตอนบันทึกรายรับ-รายจ่าย หมวดที่ลบแล้ว รายการเก่ายังแสดงชื่อเดิม",
+    "add": "เพิ่มหมวด",
+    "add_short": "เพิ่ม",
+    "add_expense": "เพิ่มหมวดรายจ่าย",
+    "add_income": "เพิ่มหมวดรายรับ",
+    "edit": "แก้ไขหมวด",
+    "edit_named": "แก้ไข {{name}}",
+    "type": "ประเภท",
+    "name_placeholder_th": "เช่น กาแฟ",
+    "name_placeholder_en": "e.g. Coffee",
+    "name_hint": "ใส่ภาษาเดียวก็ได้ ระบบจะใช้ชื่อเดียวกันอีกภาษา",
+    "duplicate": "มีหมวดชื่อนี้อยู่แล้ว",
+    "delete_hint": "รายการเก่ายังอยู่ในหมวดนี้ แค่เลือกใช้ใหม่ไม่ได้",
+    "empty": "ยังไม่มีหมวด",
+    "manage": "จัดการหมวด",
     "move_up": "เลื่อน {{name}} ขึ้น",
     "move_down": "เลื่อน {{name}} ลง"
   }

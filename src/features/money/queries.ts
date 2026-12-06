@@ -26,6 +26,11 @@ export function useCategories(): Category[] {
   return useRows(db.select().from(categories).where(isNull(categories.deletedAt)).orderBy(asc(categories.sortOrder))).data;
 }
 
+/** Every category including hidden (deleted) ones — for labelling old transactions and bills. */
+export function useAllCategories(): Category[] {
+  return useRows(db.select().from(categories).orderBy(asc(categories.sortOrder))).data;
+}
+
 export function useBills(): RecurringBill[] {
   return useRows(db.select().from(recurringBills).where(isNull(recurringBills.deletedAt))).data;
 }
@@ -231,4 +236,56 @@ export async function setBudget(categoryId: string, amount: number | null) {
 
 export function getBill(id: string): Promise<RecurringBill | undefined> {
   return db.select().from(recurringBills).where(and(eq(recurringBills.id, id), isNull(recurringBills.deletedAt))).get();
+}
+
+// ── Categories ─────────────────────────────────────────────────────────
+
+export type CategoryFormValues = { nameTh: string; nameEn: string; type: 'income' | 'expense'; icon: string };
+
+type CategoryListener = (c: { id: string; type: 'income' | 'expense' }) => void;
+const categoryListeners = new Set<CategoryListener>();
+
+/** Lets an open form pick a category the moment it is created from it (e.g. "+ add" on a transaction). */
+export function onCategoryCreated(fn: CategoryListener): () => void {
+  categoryListeners.add(fn);
+  return () => void categoryListeners.delete(fn);
+}
+
+export async function createCategory(v: CategoryFormValues): Promise<string> {
+  const id = newId();
+  const order = (await db.select({ o: categories.sortOrder }).from(categories).orderBy(desc(categories.sortOrder)).limit(1).get())?.o ?? 0;
+  await db.insert(categories).values({ id, ...v, sortOrder: order + 1, ...stamp() });
+  for (const fn of categoryListeners) fn({ id, type: v.type });
+  return id;
+}
+
+export async function updateCategory(id: string, v: Omit<CategoryFormValues, 'type'>) {
+  await db.update(categories).set({ ...v, updatedAt: now() }).where(eq(categories.id, id));
+}
+
+/**
+ * Hides the category. Transactions and bills keep pointing at it, so their history still shows
+ * its name (screens look names up with `useAllCategories`); it just can't be picked any more.
+ */
+export async function deleteCategory(id: string) {
+  const t = now();
+  await db.update(categories).set({ deletedAt: t, updatedAt: t }).where(eq(categories.id, id));
+}
+
+export async function restoreCategory(id: string) {
+  await db.update(categories).set({ deletedAt: null, updatedAt: now() }).where(eq(categories.id, id));
+}
+
+/** Moves a category one step up (-1) or down (+1) among those of its type; renumbers that type 0..n. */
+export async function moveCategory(list: Category[], id: string, dir: -1 | 1) {
+  const self = list.find((c) => c.id === id);
+  if (!self) return;
+  const same = list.filter((c) => c.type === self.type).sort((a, b) => a.sortOrder - b.sortOrder);
+  const i = same.findIndex((c) => c.id === id);
+  const j = i + dir;
+  if (j < 0 || j >= same.length) return;
+  [same[i], same[j]] = [same[j], same[i]];
+  const t = now();
+  const writes = same.filter((c, k) => c.sortOrder !== k).map((c) => db.update(categories).set({ sortOrder: same.indexOf(c), updatedAt: t }).where(eq(categories.id, c.id)));
+  if (writes.length) await commit(writes);
 }

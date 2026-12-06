@@ -21,7 +21,17 @@ const map: Record<string, IconName> = {
   'add-circle': 'plus-circle',
 };
 
-export const categoryIcon = (icon: string | null | undefined): IconName => (icon && map[icon]) || 'tag';
+/** Icons offered when adding or editing a category (Feather names, stored as-is). */
+export const CATEGORY_ICONS = [
+  'tag', 'coffee', 'shopping-cart', 'shopping-bag', 'navigation', 'truck', 'home', 'zap', 'droplet', 'wifi', 'smartphone',
+  'heart', 'activity', 'book-open', 'film', 'music', 'gift', 'users', 'briefcase', 'file-text', 'percent', 'credit-card',
+  'dollar-sign', 'trending-up', 'bar-chart-2', 'globe', 'map-pin', 'scissors', 'tool', 'monitor', 'camera', 'sun',
+] as const satisfies readonly IconName[];
+
+const feather = new Set<string>(CATEGORY_ICONS);
+
+/** Seeded categories store Ionicons names (mapped above); ones added in the app store a Feather name. */
+export const categoryIcon = (icon: string | null | undefined): IconName => (icon ? map[icon] ?? (feather.has(icon) ? (icon as IconName) : undefined) : undefined) ?? 'tag';
 
 export const walletIcon: Record<'cash' | 'bank' | 'card' | 'investment', IconName> = {
   cash: 'dollar-sign',
