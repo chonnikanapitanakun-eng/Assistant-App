@@ -174,7 +174,8 @@
     "networth_convert": "≈ {{amount}}",
     "invalid_number": "Enter a number up to ±1,000,000,000",
     "deleted_toast": "Deleted: {{title}}",
-    "remove_budget_confirm": "Tap again to remove the budget"
+    "remove_budget_confirm": "Tap again to remove the budget",
+    "save_and_add": "Save and add another"
   },
   "capture": {
     "title": "Quick capture",
@@ -217,7 +218,8 @@
     "voice_error_language": "This device can't recognise the selected language. Try switching TH/EN.",
     "voice_error_network": "Speech recognition needs an internet connection.",
     "voice_error_unavailable": "Voice isn't available here. It needs the latest app build (not Expo Go) or Chrome/Safari on the web.",
-    "voice_error_generic": "Voice capture stopped. Please try again."
+    "voice_error_generic": "Voice capture stopped. Please try again.",
+    "ask_veyra": "Ask Veyra instead (chat)"
   },
   "common": {
     "save": "Save",
@@ -235,7 +237,8 @@
     "undo": "Undo",
     "deleted": "Deleted",
     "saved": "Saved",
-    "unsaved": "Unsaved changes — tap close again to discard"
+    "unsaved": "Unsaved changes — tap close again to discard",
+    "more_options": "More options"
   },
   "nav": {
     "home": "Home",
@@ -289,7 +292,10 @@
     "part_bills_other": "{{count}} bills",
     "ai_slot": "You're free {{start}}–{{end}}. Shall I block that time for “{{title}}”?",
     "ai_scheduled": "Scheduled for {{start}}",
-    "ai_review": "Daily review"
+    "ai_review": "Daily review",
+    "show_all_events": "Show all {{count}} events",
+    "show_less": "Show less",
+    "events_done": "Today's events are all done"
   },
   "assistant": {
     "hello": "Hi {{name}}. How can I help?",

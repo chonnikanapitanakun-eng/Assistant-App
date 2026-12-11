@@ -85,7 +85,7 @@ export function netWorth(wallets: WalletRow[], txs: Tx[], primary: string, rates
 
 // ── Bills ──────────────────────────────────────────────────────────────
 
-type BillRow = { dueDay: number; frequency: 'monthly' | 'yearly'; dueMonth: number | null; paidThrough: string | null; remindDaysBefore: number };
+type BillRow = { dueDay: number; frequency: 'monthly' | 'yearly'; dueMonth: number | null; paidThrough: string | null; remindDaysBefore: number; createdAt?: number | null };
 
 /** Due date in a given month, clamped to the month's last day (e.g. 31 → 30 Sep). */
 function dueIn(year: number, monthIdx: number, day: number): string {
@@ -96,8 +96,11 @@ function dueIn(year: number, monthIdx: number, day: number): string {
 /**
  * The next unpaid due date. Unpaid bills stay on this cycle's date even once
  * it has passed (so they show as overdue) until marked paid.
+ * A never-paid bill is never due before its first due date on or after the day it was added:
+ * a January bill added in December is due next January, not 11 months overdue.
  */
 export function nextDueDate(bill: BillRow, today: Date = new Date()): string {
+  const created = bill.createdAt ? new Date(bill.createdAt) : null;
   if (bill.frequency === 'yearly') {
     const m = (bill.dueMonth ?? today.getMonth() + 1) - 1;
     if (bill.paidThrough) {
@@ -107,13 +110,31 @@ export function nextDueDate(bill: BillRow, today: Date = new Date()): string {
       const sameYear = dueIn(year, m, bill.dueDay);
       return sameYear > bill.paidThrough ? sameYear : dueIn(year + 1, m, bill.dueDay);
     }
-    return dueIn(today.getFullYear(), m, bill.dueDay);
+    const cycle = dueIn(today.getFullYear(), m, bill.dueDay);
+    if (!created) return cycle;
+    const first = dueIn(created.getFullYear(), m, bill.dueDay);
+    const start = first >= toDateKey(created) ? first : dueIn(created.getFullYear() + 1, m, bill.dueDay);
+    return start > cycle ? start : cycle;
   }
   if (bill.paidThrough) {
     const [y, mo] = bill.paidThrough.split('-').map(Number);
     return dueIn(y, mo, bill.dueDay); // mo is 1-based, so this is the following month
   }
-  return dueIn(today.getFullYear(), today.getMonth(), bill.dueDay);
+  const cycle = dueIn(today.getFullYear(), today.getMonth(), bill.dueDay);
+  if (!created) return cycle;
+  const first = dueIn(created.getFullYear(), created.getMonth(), bill.dueDay);
+  const start = first >= toDateKey(created) ? first : dueIn(created.getFullYear(), created.getMonth() + 1, bill.dueDay);
+  return start > cycle ? start : cycle;
+}
+
+/** Categories the user picks most (by transaction count) first; ties keep the given order. */
+export function rankCategories<C extends { id: string }>(cats: C[], txs: { categoryId: string | null }[]): C[] {
+  const uses = new Map<string, number>();
+  for (const x of txs) if (x.categoryId) uses.set(x.categoryId, (uses.get(x.categoryId) ?? 0) + 1);
+  return cats
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (uses.get(b.c.id) ?? 0) - (uses.get(a.c.id) ?? 0) || a.i - b.i)
+    .map((x) => x.c);
 }
 
 export type BillState = 'overdue' | 'today' | 'soon' | 'later';

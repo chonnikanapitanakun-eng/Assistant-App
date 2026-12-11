@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, TextInput, View } from 'react-native';
 
 import { Mascot } from '@/components/brand/mascot';
-import { Button, Chip, Field, FieldError, Icon, IconButton, type IconName, PressableScale, Sheet, showToast, Text, Toggle, useInputStyle } from '@/components/ui';
+import { Button, Chip, Field, FieldError, Icon, IconButton, type IconName, MoreSection, PressableScale, Sheet, showToast, Text, Toggle, useInputStyle } from '@/components/ui';
 import type { Task } from '@/db';
 import { DateField, TimeRangeField } from '@/features/calendar/components/date-field';
 import { ReminderChips, RepeatChips } from '@/features/calendar/components/repeat-remind';
@@ -70,6 +70,9 @@ function TaskForm({ existing, initialDate, onClose }: { existing?: Task; initial
   const [checklist, setChecklist] = useDraft<ChecklistItem[]>(`${draft}:checklist`, existing?.checklist ?? []);
   const [newItem, setNewItem] = useDraft(`${draft}:newItem`, '');
   const [showErrors, setShowErrors] = useState(false);
+  // New tasks ask for title, date and priority only; the rest opens on demand (or when already filled in).
+  const [showMore, setShowMore] = useState(() => !!(startTime || endTime || remindBefore !== null || repeat || energy || areaId || checklist.length || newItem));
+  const moreHint = [t('tasks.time'), t('remind.title'), t('repeat.title'), t('task.energy'), t('tasks.project'), t('task.checklist')].join(' · ');
   const { armed: confirmDelete, confirm } = useConfirm();
   const { busy, failed, run } = useAsyncAction();
   const dirty = useDirty({ title, notes, date, startTime, endTime, priority, energy, areaId, isDone, remindBefore, repeat, checklist, newItem });
@@ -93,6 +96,7 @@ function TaskForm({ existing, initialDate, onClose }: { existing?: Task; initial
   const onSave = () => {
     if (hasErrors) {
       setShowErrors(true);
+      if (errors.startTime || errors.endTime) setShowMore(true);
       return;
     }
     const values: TaskFormValues = {
@@ -194,21 +198,6 @@ function TaskForm({ existing, initialDate, onClose }: { existing?: Task; initial
           <FieldError message={showErrors ? errors.date : null} />
         </Field>
 
-        <Field label={t('tasks.time')} icon="clock">
-          <TimeRangeField start={startTime} end={endTime} onChangeStart={pickStart} onChangeEnd={setEndTime} invalid={showErrors && !!(errors.startTime ?? errors.endTime)} clearable />
-          <FieldError message={showErrors ? (errors.startTime ?? errors.endTime) : null} />
-        </Field>
-
-        <Field label={t('remind.title')} icon="bell">
-          {hasDate ? <ReminderChips value={remindBefore} onChange={pickReminder} timed={isValidTime(startTime)} /> : <Text variant="caption" color="textTertiary">{t('remind.needs_date')}</Text>}
-          {hasDate && remindBefore !== null && Platform.OS === 'web' ? <Text variant="caption" color="textTertiary">{t('remind.no_web')}</Text> : null}
-        </Field>
-
-        <Field label={t('repeat.title')} icon="repeat">
-          {hasDate ? <RepeatChips value={repeat} onChange={setRepeat} /> : <Text variant="caption" color="textTertiary">{t('repeat.needs_date')}</Text>}
-          {hasDate && repeat ? <Text variant="caption" color="textTertiary">{t('repeat.task_hint')}</Text> : null}
-        </Field>
-
         <Field label={t('task.priority')} icon="flag">
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             {levels.map((l) => {
@@ -230,57 +219,74 @@ function TaskForm({ existing, initialDate, onClose }: { existing?: Task; initial
           </View>
         </Field>
 
-        <Field label={t('task.energy')} icon="battery-charging">
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {energies.map((e) => (
-              <Chip key={e.key} icon={e.icon} label={t(`task.energy_${e.key}`)} selected={energy === e.key} onPress={() => setEnergy(energy === e.key ? null : e.key)} />
-            ))}
-          </View>
-        </Field>
-
-        {areas.length ? (
-          <Field label={t('tasks.project')} icon="folder">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-              {areas.map((a) => (
-                <Chip key={a.id} label={th ? a.nameTh : a.nameEn} selected={areaId === a.id} onPress={() => setAreaId(areaId === a.id ? null : a.id)} />
-              ))}
-            </ScrollView>
+        <MoreSection label={t('common.more_options')} hint={moreHint} open={showMore} onToggle={setShowMore}>
+          <Field label={t('tasks.time')} icon="clock">
+            <TimeRangeField start={startTime} end={endTime} onChangeStart={pickStart} onChangeEnd={setEndTime} invalid={showErrors && !!(errors.startTime ?? errors.endTime)} clearable />
+            <FieldError message={showErrors ? (errors.startTime ?? errors.endTime) : null} />
           </Field>
-        ) : null}
 
-        <Field label={`${t('task.checklist')}${checklist.length ? ` · ${checklist.filter((c) => c.done).length}/${checklist.length}` : ''}`} icon="check-square">
-          {checklist.map((item) => (
-            <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-              <PressableScale
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: item.done }}
-                accessibilityLabel={item.text}
-                onPress={() => setChecklist((prev) => prev.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)))}
-                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: item.done ? colors.success : colors.borderStrong, backgroundColor: item.done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  {item.done ? <Icon name="check" size={12} tone={colors.onPrimary} /> : null}
-                </View>
-              </PressableScale>
-              <Text variant="body" color={item.done ? 'textTertiary' : 'text'} style={[{ flex: 1 }, item.done ? { textDecorationLine: 'line-through' } : null]}>{item.text}</Text>
-              <IconButton icon="x" label={t('tasks.remove_item', { text: item.text })} onPress={() => setChecklist((prev) => prev.filter((c) => c.id !== item.id))} />
+          <Field label={t('remind.title')} icon="bell">
+            {hasDate ? <ReminderChips value={remindBefore} onChange={pickReminder} timed={isValidTime(startTime)} /> : <Text variant="caption" color="textTertiary">{t('remind.needs_date')}</Text>}
+            {hasDate && remindBefore !== null && Platform.OS === 'web' ? <Text variant="caption" color="textTertiary">{t('remind.no_web')}</Text> : null}
+          </Field>
+
+          <Field label={t('repeat.title')} icon="repeat">
+            {hasDate ? <RepeatChips value={repeat} onChange={setRepeat} /> : <Text variant="caption" color="textTertiary">{t('repeat.needs_date')}</Text>}
+            {hasDate && repeat ? <Text variant="caption" color="textTertiary">{t('repeat.task_hint')}</Text> : null}
+          </Field>
+
+          <Field label={t('task.energy')} icon="battery-charging">
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              {energies.map((e) => (
+                <Chip key={e.key} icon={e.icon} label={t(`task.energy_${e.key}`)} selected={energy === e.key} onPress={() => setEnergy(energy === e.key ? null : e.key)} />
+              ))}
             </View>
-          ))}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <TextInput
-              value={newItem}
-              onChangeText={setNewItem}
-              onSubmitEditing={addItem}
-              returnKeyType="done"
-              placeholder={t('task.checklist_placeholder')}
-              placeholderTextColor={colors.textTertiary}
-              accessibilityLabel={t('task.checklist_placeholder')}
-              style={[input(), { flex: 1 }]}
-            />
-            <IconButton icon="plus" label={t('tasks.add_item')} color="primary" filled onPress={addItem} />
-          </View>
-          <BreakdownSuggestions title={title} notes={notes} existing={checklist} onAdd={(items) => setChecklist((prev) => [...prev, ...items])} />
-        </Field>
+          </Field>
+
+          {areas.length ? (
+            <Field label={t('tasks.project')} icon="folder">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+                {areas.map((a) => (
+                  <Chip key={a.id} label={th ? a.nameTh : a.nameEn} selected={areaId === a.id} onPress={() => setAreaId(areaId === a.id ? null : a.id)} />
+                ))}
+              </ScrollView>
+            </Field>
+          ) : null}
+
+          <Field label={`${t('task.checklist')}${checklist.length ? ` · ${checklist.filter((c) => c.done).length}/${checklist.length}` : ''}`} icon="check-square">
+            {checklist.map((item) => (
+              <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                <PressableScale
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: item.done }}
+                  accessibilityLabel={item.text}
+                  onPress={() => setChecklist((prev) => prev.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)))}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: item.done ? colors.success : colors.borderStrong, backgroundColor: item.done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                    {item.done ? <Icon name="check" size={12} tone={colors.onPrimary} /> : null}
+                  </View>
+                </PressableScale>
+                <Text variant="body" color={item.done ? 'textTertiary' : 'text'} style={[{ flex: 1 }, item.done ? { textDecorationLine: 'line-through' } : null]}>{item.text}</Text>
+                <IconButton icon="x" label={t('tasks.remove_item', { text: item.text })} onPress={() => setChecklist((prev) => prev.filter((c) => c.id !== item.id))} />
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <TextInput
+                value={newItem}
+                onChangeText={setNewItem}
+                onSubmitEditing={addItem}
+                returnKeyType="done"
+                placeholder={t('task.checklist_placeholder')}
+                placeholderTextColor={colors.textTertiary}
+                accessibilityLabel={t('task.checklist_placeholder')}
+                style={[input(), { flex: 1 }]}
+              />
+              <IconButton icon="plus" label={t('tasks.add_item')} color="primary" filled onPress={addItem} />
+            </View>
+            <BreakdownSuggestions title={title} notes={notes} existing={checklist} onAdd={(items) => setChecklist((prev) => [...prev, ...items])} />
+          </Field>
+        </MoreSection>
 
         {existing?.routineId ? (
           <PressableScale

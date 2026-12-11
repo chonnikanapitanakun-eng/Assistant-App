@@ -10,7 +10,7 @@ import { useTheme } from '@/theme';
 
 import { mobileTabs, navItems } from './nav-items';
 
-/** Mobile bottom navigation with the Veyra AI button in the centre. */
+/** Mobile bottom navigation. The centre Veyra button opens Quick Capture, which links on to the AI chat. */
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const { t } = useTranslation();
   const { colors, spacing, shadow, touchTarget } = useTheme();
@@ -61,8 +61,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       <View style={{ flex: 1, alignItems: 'center' }}>
         <PressableScale
           accessibilityRole="button"
-          accessibilityLabel={t('nav.assistant')}
-          onPress={() => router.push('/assistant')}
+          accessibilityLabel={t('capture.title')}
+          onPress={() => router.push('/capture')}
           style={{ marginTop: -26, borderRadius: 30, boxShadow: shadow.glow, borderWidth: 4, borderColor: colors.tabBar }}
         >
           <Gradient variant="ai" style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' }}>
