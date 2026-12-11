@@ -174,7 +174,8 @@
     "networth_convert": "≈ {{amount}}",
     "invalid_number": "ใส่ตัวเลขไม่เกิน ±1,000 ล้าน",
     "deleted_toast": "ลบรายการแล้ว: {{title}}",
-    "remove_budget_confirm": "กดอีกครั้งเพื่อลบงบ"
+    "remove_budget_confirm": "กดอีกครั้งเพื่อลบงบ",
+    "save_and_add": "บันทึกแล้วเพิ่มอีกรายการ"
   },
   "capture": {
     "title": "จดเร็ว",
@@ -217,7 +218,8 @@
     "voice_error_language": "เครื่องนี้ยังไม่รองรับภาษาที่เลือก ลองสลับ TH/EN",
     "voice_error_network": "การแปลงเสียงต้องใช้อินเทอร์เน็ต",
     "voice_error_unavailable": "ยังใช้เสียงที่นี่ไม่ได้ ต้องใช้แอป build ล่าสุด (ไม่ใช่ Expo Go) หรือ Chrome/Safari บนเว็บ",
-    "voice_error_generic": "การบันทึกเสียงหยุดไป ลองใหม่อีกครั้งนะ"
+    "voice_error_generic": "การบันทึกเสียงหยุดไป ลองใหม่อีกครั้งนะ",
+    "ask_veyra": "ถาม Veyra แทน (แชท)"
   },
   "common": {
     "save": "บันทึก",
@@ -235,7 +237,8 @@
     "undo": "เลิกทำ",
     "deleted": "ลบแล้ว",
     "saved": "บันทึกแล้ว",
-    "unsaved": "ยังไม่ได้บันทึก — แตะปิดอีกครั้งเพื่อทิ้งการแก้ไข"
+    "unsaved": "ยังไม่ได้บันทึก — แตะปิดอีกครั้งเพื่อทิ้งการแก้ไข",
+    "more_options": "ตัวเลือกเพิ่มเติม"
   },
   "nav": {
     "home": "หน้าหลัก",
@@ -289,7 +292,10 @@
     "part_bills_other": "บิล {{count}} รายการ",
     "ai_slot": "ช่วง {{start}}–{{end}} ว่างอยู่ ให้กันเวลาไว้ทำ “{{title}}” ไหม?",
     "ai_scheduled": "ลงเวลาไว้ {{start}} แล้ว",
-    "ai_review": "สรุปวันนี้"
+    "ai_review": "สรุปวันนี้",
+    "show_all_events": "ดูทั้งหมด {{count}} นัด",
+    "show_less": "ย่อ",
+    "events_done": "นัดวันนี้ผ่านไปหมดแล้ว"
   },
   "assistant": {
     "hello": "สวัสดี {{name}} ให้ช่วยอะไรดี?",

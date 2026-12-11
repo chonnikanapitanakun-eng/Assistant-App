@@ -132,8 +132,9 @@ function syncReminder(id: string, name: string, due: string, remindDaysBefore: n
 
 export async function createBill(v: BillFormValues): Promise<string> {
   const id = newId();
-  await db.insert(recurringBills).values({ id, ...v, ...stamp() });
-  syncReminder(id, v.name, nextDueDate({ ...v, paidThrough: null }), v.remindDaysBefore, null);
+  const stamped = stamp();
+  await db.insert(recurringBills).values({ id, ...v, ...stamped });
+  syncReminder(id, v.name, nextDueDate({ ...v, paidThrough: null, createdAt: stamped.createdAt }), v.remindDaysBefore, null);
   return id;
 }
 
@@ -143,7 +144,7 @@ export async function createBill(v: BillFormValues): Promise<string> {
  */
 export async function updateBill(existing: RecurringBill, v: BillFormValues) {
   await db.update(recurringBills).set({ ...v, lastPaymentId: null, previousPaidThrough: null, updatedAt: now() }).where(eq(recurringBills.id, existing.id));
-  syncReminder(existing.id, v.name, nextDueDate({ ...v, paidThrough: existing.paidThrough }), v.remindDaysBefore, existing.reminderNotificationId);
+  syncReminder(existing.id, v.name, nextDueDate({ ...v, paidThrough: existing.paidThrough, createdAt: existing.createdAt }), v.remindDaysBefore, existing.reminderNotificationId);
 }
 
 export async function deleteBill(bill: RecurringBill) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { billRemindAt, billState, budgetStatus, currenciesInUse, groupByDate, monthTotals, netWorth, nextDueDate, spendingByCategory, toPrimary, walletBalance } from '../model';
+import { billRemindAt, billState, budgetStatus, currenciesInUse, groupByDate, monthTotals, netWorth, nextDueDate, rankCategories, spendingByCategory, toPrimary, walletBalance } from '../model';
 
 const tx = (o: Partial<{ walletId: string; toWalletId: string | null; amount: number; currency: string; type: 'income' | 'expense' | 'transfer'; date: string; categoryId: string | null }>) => ({
   walletId: 'w1', toWalletId: null, amount: 0, currency: 'THB', type: 'expense' as const, date: '2026-09-10', categoryId: null, ...o,
@@ -58,6 +58,23 @@ describe('budgetStatus', () => {
 describe('bills', () => {
   const today = new Date(2026, 8, 24);
   const bill = (o: object) => ({ dueDay: 24, frequency: 'monthly' as const, dueMonth: null, paidThrough: null, remindDaysBefore: 3, ...o });
+  it('starts a never-paid bill at its first due date on or after the day it was added', () => {
+    const dec11 = new Date(2026, 11, 11);
+    const at = dec11.getTime();
+    // Yearly January bill added in December: next January, not 11 months overdue.
+    expect(nextDueDate(bill({ frequency: 'yearly', dueMonth: 1, dueDay: 15, createdAt: at }), dec11)).toBe('2027-01-15');
+    expect(nextDueDate(bill({ frequency: 'yearly', dueMonth: 12, dueDay: 20, createdAt: at }), dec11)).toBe('2026-12-20');
+    // Monthly bill due on the 5th, added on the 11th: next month.
+    expect(nextDueDate(bill({ dueDay: 5, createdAt: at }), dec11)).toBe('2027-01-05');
+    expect(nextDueDate(bill({ dueDay: 11, createdAt: at }), dec11)).toBe('2026-12-11');
+    // Still unpaid later on: it stays on that first cycle and shows as overdue.
+    expect(nextDueDate(bill({ frequency: 'yearly', dueMonth: 1, dueDay: 15, createdAt: at }), new Date(2027, 2, 1))).toBe('2027-01-15');
+  });
+  it('ranks categories by use, keeping order on ties', () => {
+    const cats = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(rankCategories(cats, [{ categoryId: 'c' }, { categoryId: 'c' }, { categoryId: 'b' }, { categoryId: null }]).map((c) => c.id)).toEqual(['c', 'b', 'a']);
+    expect(rankCategories(cats, [])).toEqual(cats);
+  });
   it('uses this month when never paid (even if already past)', () => {
     expect(nextDueDate(bill({}), today)).toBe('2026-09-24');
     expect(nextDueDate(bill({ dueDay: 5 }), today)).toBe('2026-09-05');
