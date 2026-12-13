@@ -25,6 +25,7 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const name = useProfile((p) => p.name);
   const interests = useProfile((p) => p.interests);
+  // Phones capture from the centre tab-bar button; wider screens keep the inline bar.
   // Home only shows the areas picked during onboarding.
   const show = { tasks: interests.includes('tasks'), calendar: interests.includes('calendar'), money: interests.includes('money') };
   const { bp, isDesktop } = useBreakpoint();
@@ -71,18 +72,13 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <Screen bottomInset={96}>
+    <Screen>
         {header}
         <Reveal index={0}><Greeting /></Reveal>
         {show.calendar ? <Reveal index={1}><Schedule /></Reveal> : null}
         {show.tasks ? <Reveal index={2}><AttentionTasks /></Reveal> : null}
         {show.money ? <Reveal index={3}><Bills /></Reveal> : null}
         <Reveal index={4}><AssistantCard /></Reveal>
-      </Screen>
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: spacing.xxxl + spacing.xs }}>
-        <QuickCapture />
-      </View>
-    </View>
+    </Screen>
   );
 }

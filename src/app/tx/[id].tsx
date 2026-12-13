@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, TextInput, View } from 'react-native';
 
@@ -9,10 +9,11 @@ import type { Transaction } from '@/db';
 import { DateField } from '@/features/calendar/components/date-field';
 import { RelatedSection } from '@/features/links/components/related-section';
 import { categoryIcon } from '@/features/money/category-icon';
-import { createTransaction, deleteTransaction, restoreTransaction, updateTransaction, useAllWallets, useCategories, useTransaction } from '@/features/money/queries';
+import { createTransaction, deleteTransaction, restoreTransaction, updateTransaction, useAllWallets, useCategories, useTransaction, useTransactions } from '@/features/money/queries';
 import { isValidDate } from '@/features/tasks/model';
 import { currencySymbol, parseAmount } from '@/lib/currency';
 import { addDays, toDateKey } from '@/lib/date';
+import { rankCategories } from '@/features/money/model';
 import { useAsyncAction } from '@/lib/use-async-action';
 import { useDirty } from '@/lib/use-dirty';
 import { useDraft } from '@/lib/use-draft';
@@ -43,6 +44,8 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
   // must not silently move it (and its currency) to another account.
   const wallets = useAllWallets().filter((w) => !w.deletedAt || w.id === existing?.walletId || w.id === existing?.toWalletId);
   const categories = useCategories();
+  const history = useTransactions();
+  const amountInput = useRef<TextInput>(null);
   const { armed, confirm } = useConfirm();
   const { busy, failed, run } = useAsyncAction();
   const th = i18n.language === 'th';
@@ -63,7 +66,8 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
   const from = wallets.find((w) => w.id === walletId) ?? (existing ? undefined : wallets.find((w) => !w.deletedAt));
   const toOptions = wallets.filter((w) => w.id !== from?.id && w.currency === from?.currency);
   const to = toOptions.find((w) => w.id === toWalletId);
-  const cats = categories.filter((c) => c.type === (kind === 'income' ? 'income' : 'expense'));
+  // Most-used categories first, so the usual pick is in the top row.
+  const cats = rankCategories(categories.filter((c) => c.type === (kind === 'income' ? 'income' : 'expense')), history);
   const parsed = parseAmount(amount);
 
   const errors = {
@@ -74,7 +78,7 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
   };
   const hasErrors = Object.values(errors).some(Boolean);
 
-  const save = () => {
+  const save = (addAnother = false) => {
     if (hasErrors || !from || parsed === null) {
       setShowErrors(true);
       return;
@@ -92,7 +96,13 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
       if (existing) await updateTransaction(existing.id, values);
       else await createTransaction(values);
       showToast(t('common.saved'), undefined, 'success');
-      onClose();
+      if (!addAnother) return onClose();
+      // Keep type, account and date for the next entry; clear what changes each time.
+      setAmount('');
+      setNote('');
+      setCategoryId(null);
+      setShowErrors(false);
+      amountInput.current?.focus();
     });
   };
 
@@ -106,7 +116,8 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
       footer={
         <View style={{ gap: spacing.sm }}>
           <FieldError message={failed ? t('common.save_failed') : null} />
-          <Button fullWidth icon="check" label={t('common.save')} disabled={busy} onPress={save} />
+          <Button fullWidth icon="check" label={t('common.save')} disabled={busy} onPress={() => save()} />
+          {existing ? null : <Button fullWidth variant="ghost" icon="plus" label={t('money.save_and_add')} disabled={busy} onPress={() => save(true)} />}
           {existing ? (
             <Button
               fullWidth
@@ -147,6 +158,7 @@ function TransactionForm({ existing, onClose }: { existing?: Transaction; onClos
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surfaceMuted, borderRadius: radius.lg, paddingHorizontal: spacing.lg, borderWidth: 1.5, borderColor: showErrors && errors.amount ? tints.priorityHigh.fg : colors.border }}>
             <Text variant="title" tone={kindTint.fg}>{currencySymbol(from?.currency ?? 'THB')}</Text>
             <TextInput
+              ref={amountInput}
               autoFocus={!existing}
               value={amount}
               onChangeText={setAmount}

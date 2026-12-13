@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -9,7 +10,14 @@ import { useEventsBetween } from '@/features/calendar/queries';
 import { addDays, toDateKey } from '@/lib/date';
 import { useTheme } from '@/theme';
 
-/** Today's calendar events (live). Timed tasks live in "Needs attention" to avoid duplicates. */
+/** How many not-yet-finished events the collapsed card shows (what's on now + what's next). */
+const UPCOMING_SHOWN = 3;
+
+/**
+ * Today's calendar events (live). Timed tasks live in "Needs attention" to avoid duplicates.
+ * Collapsed by default to all-day items plus the current / next few events, so finished
+ * meetings don't push the rest of Home down; one tap shows the whole day.
+ */
 export function Schedule() {
   const { t } = useTranslation();
   const { spacing } = useTheme();
@@ -19,6 +27,10 @@ export function Schedule() {
   const timed = items.filter((i) => !i.allDay);
   const now = nowMinutes();
   const status = scheduleStatus(timed, now);
+  const [expanded, setExpanded] = useState(false);
+  const upcoming = timed.filter((e) => now < toMinutes(e.end!));
+  const shown = expanded ? timed : upcoming.slice(0, UPCOMING_SHOWN);
+  const hidden = timed.length - shown.length;
 
   return (
     <Card>
@@ -38,7 +50,10 @@ export function Schedule() {
           {allDay.map((e) => (
             <EventRow key={e.id} event={e} state="later" />
           ))}
-          {timed.map((e) => (
+          {!expanded && timed.length > 0 && upcoming.length === 0 ? (
+            <Text variant="bodySm" color="textSecondary" style={{ paddingVertical: spacing.sm }}>{t('home.events_done')}</Text>
+          ) : null}
+          {shown.map((e) => (
             <EventRow
               key={e.id}
               event={e}
@@ -46,6 +61,18 @@ export function Schedule() {
               nextIn={status.nextIn}
             />
           ))}
+          {hidden > 0 || expanded ? (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              accessibilityLabel={expanded ? t('home.show_less') : t('home.show_all_events', { count: items.length })}
+              onPress={() => setExpanded(!expanded)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 }}
+            >
+              <Text variant="label" color="primary">{expanded ? t('home.show_less') : t('home.show_all_events', { count: items.length })}</Text>
+              <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={16} />
+            </PressableScale>
+          ) : null}
         </View>
       )}
     </Card>

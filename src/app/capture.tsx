@@ -5,7 +5,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Mascot } from '@/components/brand/mascot';
-import { Button, Gradient, IconButton, PressableScale, Sheet, Text, type IconName } from '@/components/ui';
+import { Button, Gradient, Icon, IconButton, PressableScale, Sheet, Text, type IconName } from '@/components/ui';
 import { actionToCaptureItem } from '@/features/ai/ask';
 import { parseCaptureLocally } from '@/features/ai/capture';
 import { useAiRemote } from '@/features/ai/enabled';
@@ -219,6 +219,16 @@ export default function CaptureScreen() {
               ) : null}
             </View>
           </View>
+
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={t('capture.ask_veyra')}
+            onPress={() => router.replace({ pathname: '/assistant', params: text.trim() ? { q: text.trim() } : {} })}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, alignSelf: 'flex-start', marginTop: -spacing.md }}
+          >
+            <Icon name="message-circle" size={16} />
+            <Text variant="label" color="primary">{t('capture.ask_veyra')}</Text>
+          </PressableScale>
 
           {voice.listening ? (
             <Animated.View entering={FadeIn.duration(motion.fast)} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.aiWash, borderRadius: radius.md, padding: spacing.md }}>
